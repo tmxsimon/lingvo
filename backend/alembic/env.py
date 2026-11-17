@@ -9,6 +9,7 @@ from alembic import context
 from src.languages.models import *
 from src.dictionary.models import *
 from src.users.models import *
+from src.courses.models import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

@@ -11,6 +11,16 @@ class User(SQLModel, table=True):
     entries_groups: list["EntriesGroup"] = Relationship(back_populates="user", cascade_delete=True)
     notes: list["Note"] = Relationship(back_populates="user", cascade_delete=True)
     notes_groups: list["NotesGroup"] = Relationship(back_populates="user", cascade_delete=True)
+    courses_permissions: list["CourseUserPermissions"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={
+            "foreign_keys": "[CourseUserPermissions.user_id]"
+        },
+        cascade_delete=True,
+    )
+    created_course_parts: list["CoursePart"] = Relationship(back_populates="user", cascade_delete=True)
+    created_course_items: list["CourseItem"] = Relationship(back_populates="user", cascade_delete=True)
+    course_progress: list["UserCourseProgress"] = Relationship(back_populates="user", cascade_delete=True)
     languages_permissions: list["LanguageUserPermissions"] = Relationship(
         back_populates="user",
         sa_relationship_kwargs={
