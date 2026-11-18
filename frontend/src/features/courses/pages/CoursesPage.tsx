@@ -17,6 +17,7 @@ import CourseListItem from "../components/CourseListItem";
 import { useLanguageContext } from "../../languages/contexts/languageProvider";
 import {
   createCourse,
+  deleteCourse,
   fetchCourseProgress,
   fetchCourses,
   saveCourseProgress,
@@ -36,11 +37,7 @@ const CoursesPage = () => {
   const [orderedCourses, setOrderedCourses] = useState<CourseType[]>([]);
   const [editingCourse, setEditingCourse] = useState<CourseType | null>(null);
 
-  const {
-    data: courses = [],
-    isLoading,
-    error,
-  } = useQuery({
+  const { data: courses = [], isLoading } = useQuery({
     queryKey: ["courses"],
     queryFn: fetchCourses,
     enabled: Number.isInteger(languageId) && languageId > 0,
@@ -61,6 +58,15 @@ const CoursesPage = () => {
       if (!editingCourse) throw new Error("No course selected");
       return updateCourse(editingCourse.id, payload);
     },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["courses"] });
+      courseModal.closeModal();
+      setEditingCourse(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (courseId: number) => deleteCourse(courseId),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["courses"] });
       courseModal.closeModal();
@@ -141,13 +147,13 @@ const CoursesPage = () => {
 
       {isLoading ? (
         <Loading />
-      ) : error ? (
-        <p className="text-danger-300">{t("courses.loadError")}</p>
-      ) : visibleCourses.length === 0 ? (
-        <p className="text-text-secondary py-base-lg text-center">
-          {searchValue ? t("courses.noSearchResults") : t("courses.empty")}
-        </p>
       ) : (
+        // ) : error ? (
+        //   <p className="text-danger-300">{t("courses.loadError")}</p>
+        // ) : visibleCourses.length === 0 ? (
+        //   <p className="text-text-secondary py-base-lg text-center">
+        //     {searchValue ? t("courses.noSearchResults") : t("courses.empty")}
+        //   </p>
         <Reorder.Group
           axis="y"
           values={visibleCourses}
@@ -181,8 +187,16 @@ const CoursesPage = () => {
         isOpen={courseModal.isOpen}
         languageId={languageId}
         course={editingCourse}
-        isPending={createMutation.isPending || editMutation.isPending}
-        isError={createMutation.isError || editMutation.isError}
+        isPending={
+          createMutation.isPending ||
+          editMutation.isPending ||
+          deleteMutation.isPending
+        }
+        isError={
+          createMutation.isError ||
+          editMutation.isError ||
+          deleteMutation.isError
+        }
         closeModal={() => {
           courseModal.closeModal();
           setEditingCourse(null);
@@ -191,6 +205,11 @@ const CoursesPage = () => {
           if (editingCourse) editMutation.mutate(payload);
           else createMutation.mutate(payload);
         }}
+        deleteCourse={
+          editingCourse
+            ? () => deleteMutation.mutate(editingCourse.id)
+            : undefined
+        }
       />
     </div>
   );

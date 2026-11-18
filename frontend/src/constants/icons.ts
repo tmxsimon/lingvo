@@ -29,6 +29,7 @@ import Friends from "../assets/icons/friends.svg?react";
 import Users from "../assets/icons/users.svg?react";
 import LogoLight from "../assets/icons/logo-light.svg?react";
 import LogoDark from "../assets/icons/logo-dark.svg?react";
+import Courses from "../assets/icons/courses.svg?react";
 
 import English from "../assets/icons/flags/en-US.svg?react";
 import Czech from "../assets/icons/flags/cs-CZ.svg?react";
@@ -69,6 +70,7 @@ const ICONS = {
   users: Users,
   logoLight: LogoLight,
   logoDark: LogoDark,
+  courses: Courses,
 
   // Languages
   "en-US": English,

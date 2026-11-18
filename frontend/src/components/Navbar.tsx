@@ -83,7 +83,7 @@ const Navbar = () => {
       { link: "/cards", iconName: "cards" },
       { link: "/dictionary", iconName: "dictionary" },
       { link: "/notes", iconName: "notes" },
-      { link: "/courses", iconName: "list" },
+      { link: "/courses", iconName: "courses" },
     ],
     withUser: [{ link: "/languages", iconName: "languages" }],
   };

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../../components/Button";
-import Checkbox from "../../../../components/Checkbox";
 import Input from "../../../../components/Input";
 import Modal from "../../../../components/Modal";
 import ModalPage from "../../../../components/ModalPage";
@@ -16,6 +15,7 @@ type ModalAddCourseProps = {
   isError: boolean;
   closeModal: () => void;
   saveCourse: (payload: CourseCreatePayload) => void;
+  deleteCourse?: () => void;
 };
 
 const ModalAddCourse = ({
@@ -26,6 +26,7 @@ const ModalAddCourse = ({
   isError,
   closeModal,
   saveCourse,
+  deleteCourse,
 }: ModalAddCourseProps) => {
   const { t } = useTranslation();
   const [name, setName] = useState("");
@@ -72,19 +73,19 @@ const ModalAddCourse = ({
             maxLength={500}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className="p-base-sm rounded-base border-brand-neutral-200 bg-brand-neutral-100 min-h-20 w-full resize-y border"
+            className="p-base-sm rounded-base-sm border-brand-neutral-200 bg-brand-neutral-100 min-h-20 w-full resize-y border"
           />
         </div>,
-        <label
-          key="course-public"
-          className="gap-base-sm flex items-center text-sm"
-        >
-          <Checkbox
-            checked={isPublic}
-            onChange={(event) => setIsPublic(event.target.checked)}
-          />
-          {t("courses.makePublic")}
-        </label>,
+        // <label
+        //   key="course-public"
+        //   className="gap-base-sm flex items-center text-sm"
+        // >
+        //   <Checkbox
+        //     checked={isPublic}
+        //     onChange={(event) => setIsPublic(event.target.checked)}
+        //   />
+        //   {t("courses.makePublic")}
+        // </label>,
         ...(isError
           ? [
               <p key="error" className="text-danger-300 text-sm">
@@ -94,6 +95,20 @@ const ModalAddCourse = ({
           : []),
       ]}
       buttons={[
+        ...(course && deleteCourse
+          ? [
+              <Button
+                key="delete-course"
+                text={t("delete")}
+                theme="danger"
+                size="large"
+                confirm
+                autoWidth
+                disabled={isPending}
+                onClick={deleteCourse}
+              />,
+            ]
+          : []),
         <Button
           key="save-course"
           text={course ? t("save") : t("add")}
