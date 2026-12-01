@@ -227,7 +227,7 @@ const CoursePlayPage = () => {
                 <button
                   key={word.id}
                   type="button"
-                  className="border-brand-neutral-200 bg-brand-neutral-100 rounded-base px-base py-base-sm h-11 min-w-12 border"
+                  className="border-brand-neutral-200 bg-brand-neutral-100 rounded-base px-base py-base-sm h-11 min-w-12 cursor-pointer border"
                   title={t("courses.removeWord")}
                   onClick={() => {
                     setSelectedIds((ids) => ids.filter((id) => id !== word.id));
@@ -248,7 +248,7 @@ const CoursePlayPage = () => {
                 <button
                   key={word.id}
                   type="button"
-                  className="border-brand-neutral-200 bg-brand-neutral-100 rounded-base px-base py-base-sm h-11 min-w-12 border shadow-sm active:translate-y-0.5"
+                  className="border-brand-neutral-200 bg-brand-neutral-100 rounded-base px-base py-base-sm h-11 min-w-12 cursor-pointer border shadow-sm active:translate-y-0.5"
                   onClick={() => {
                     setSelectedIds((ids) => [...ids, word.id]);
                     setFeedback(null);

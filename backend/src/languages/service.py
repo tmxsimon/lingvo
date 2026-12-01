@@ -1,7 +1,7 @@
 from fastapi import UploadFile, Body, Query
 from sqlmodel import Session, select, func
 from src.utils.images import add_image, remove_image, replace_image
-from src.users.models import User
+from src.users.models import User, UserFriend
 from .models import Language, LanguageUserPermissions
 from .utils import LanguageRoleType, create_user_role, create_viewer_permissions, language_to_dict, create_owner_permissions, create_collaborator_permissions, create_default_user_permissions
 
@@ -177,7 +177,19 @@ def get_available_users_for_language_db(user: User, session: Session, language_i
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id)).all()
     user_ids_with_permissions = {permission.user_id for permission in permissions}
 
-    available_users = session.exec(select(User).where(User.id != user.id, User.id.notin_(user_ids_with_permissions))).all()
+    available_users = session.exec(
+        select(User)
+        .join(
+            UserFriend,
+            (UserFriend.uid1 == User.id) | (UserFriend.uid2 == User.id),
+        )
+        .where(
+            ((UserFriend.uid1 == user.id) | (UserFriend.uid2 == user.id))
+            & (User.id != user.id)
+            & UserFriend.is_approved
+            & User.id.notin_(user_ids_with_permissions)
+        )
+    ).all()
 
     return available_users
 

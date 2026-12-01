@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import or_
 from sqlmodel import Session, func, select
 
-from src.languages.models import Language
+from src.languages.models import Language, LanguageUserPermissions
 from src.users.models import User
 from .models import (
     Course,
@@ -24,13 +25,28 @@ def _get_permission(session: Session, user_id: int, course_id: int):
     ).first()
 
 
+def _has_language_membership(session: Session, user_id: int, language_id: int) -> bool:
+    permission = session.exec(
+        select(LanguageUserPermissions).where(
+            LanguageUserPermissions.language_id == language_id,
+            LanguageUserPermissions.user_id == user_id,
+            LanguageUserPermissions.is_approved,
+        )
+    ).first()
+    return permission is not None
+
+
 def _get_accessible_course(session: Session, user_id: int, course_id: int):
     course = session.get(Course, course_id)
     if course is None:
         return None, None
 
     permission = _get_permission(session, user_id, course_id)
-    if not course.is_public and permission is None:
+    if (
+        not course.is_public
+        and permission is None
+        and not _has_language_membership(session, user_id, course.language_id)
+    ):
         return None, None
 
     return course, permission
@@ -129,13 +145,20 @@ def list_courses_db(user: User, session: Session) -> list[dict]:
             CourseUserPermissions.is_approved,
         )
     ).all()
-    statement = select(Course)
-    if permission_course_ids:
-        statement = statement.where(
-            (Course.is_public) | (Course.id.in_(permission_course_ids))
+    language_ids = session.exec(
+        select(LanguageUserPermissions.language_id).where(
+            LanguageUserPermissions.user_id == user.id,
+            LanguageUserPermissions.is_approved,
         )
-    else:
-        statement = statement.where(Course.is_public)
+    ).all()
+
+    visibility_filters = [Course.is_public]
+    if permission_course_ids:
+        visibility_filters.append(Course.id.in_(permission_course_ids))
+    if language_ids:
+        visibility_filters.append(Course.language_id.in_(language_ids))
+
+    statement = select(Course).where(or_(*visibility_filters))
 
     courses = session.exec(statement.order_by(Course.created_at.desc())).all()
     return [_course_summary(course) for course in courses]
