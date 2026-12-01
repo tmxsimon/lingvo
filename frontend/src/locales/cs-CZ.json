@@ -112,6 +112,7 @@
       "name": "Název",
       "image": "Obrázek",
       "languageUsers": "Uživatelé jazyka",
+      "languageChosen": "Jazyk {{languageName}} byl zvolen",
 
       "roles": {
         "roles": "Role",

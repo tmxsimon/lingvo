@@ -179,6 +179,7 @@
       "name": "Название",
       "image": "Изображение",
       "languageUsers": "Пользователи языка",
+      "languageChosen": "Язык {{languageName}} был выбран",
 
       "roles": {
         "roles": "Роли",

@@ -179,6 +179,7 @@
       "name": "Name",
       "image": "Image",
       "languageUsers": "Language users",
+      "languageChosen": "Language {{languageName}} was chosen",
 
       "roles": {
         "roles": "Roles",
