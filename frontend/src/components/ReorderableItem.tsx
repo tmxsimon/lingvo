@@ -5,7 +5,7 @@ type ReorderableItemProps = {
   value: any;
   content: React.ReactNode;
   note?: string;
-  buttons: React.ReactNode;
+  buttons?: React.ReactNode;
 };
 
 const ReorderableItem = ({
@@ -21,7 +21,7 @@ const ReorderableItem = ({
       value={value}
       dragListener={false}
       dragControls={controls}
-      className="rounded-base px-base py-base-sm border-brand-neutral-200 backdrop-blur-base flex h-14 w-full max-w-168 items-center justify-between border backdrop-brightness-95"
+      className="rounded-base px-base py-base-sm border-brand-neutral-200 backdrop-blur-base flex h-14 w-full max-w-2xl items-center justify-between border backdrop-brightness-95"
     >
       <Icon
         name="grip"
@@ -29,18 +29,20 @@ const ReorderableItem = ({
         onPointerDown={(e) => controls.start(e)}
       />
       <div className="xs:text-base flex w-full min-w-0 text-sm">{content}</div>
-      <div className="flex min-w-16 justify-end">
-        {note && (
-          <div
-            className="cursor-pointer"
-            data-tooltip-id="note-tooltip"
-            data-tooltip-content={note}
-          >
-            <Icon name="info" className="size-6" />
-          </div>
-        )}
-        {buttons}
-      </div>
+      {buttons && (
+        <div className="flex min-w-16 justify-end">
+          {note && (
+            <div
+              className="cursor-pointer"
+              data-tooltip-id="note-tooltip"
+              data-tooltip-content={note}
+            >
+              <Icon name="info" className="size-6" />
+            </div>
+          )}
+          {buttons}
+        </div>
+      )}
     </Reorder.Item>
   );
 };

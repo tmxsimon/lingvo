@@ -7,7 +7,7 @@ import PageTitleWithButton from "./PageTitleWithButton";
 import Search from "../Search";
 
 type AddSearchPanelProps = {
-  title: string;
+  title?: string;
   groupName?: string;
   navigateToUrl?: string;
   onAddClick?: () => void;
@@ -37,8 +37,10 @@ const AddSearchPanel = ({
 
   return (
     <div className="flex w-full flex-col items-center">
-      <PageTitleWithButton title={title!} button={button} />
-      <div className="gap-base-sm mt-base flex w-full max-w-72 items-center">
+      {title && <PageTitleWithButton title={title} button={button} />}
+      <div
+        className={`gap-base-sm ${title ? "mt-base" : ""} flex w-full max-w-72 items-center`}
+      >
         <Search
           className="flex-1"
           placeholder={t("search")}

@@ -8,6 +8,7 @@ type ModalProps = {
   closable?: boolean;
   open?: boolean;
   autoSize?: boolean;
+  initialPageIndex?: number;
   closeModal?: () => void;
 };
 
@@ -18,6 +19,7 @@ const Modal = ({
   closable = true,
   open = false,
   autoSize = false,
+  initialPageIndex = 0,
   closeModal,
 }: ModalProps) => {
   const [pageIndex, setPageIndex] = useState(0);
@@ -36,6 +38,10 @@ const Modal = ({
       handleCloseModal();
     }
   };
+
+  useEffect(() => {
+    if (open) setPageIndex(initialPageIndex);
+  }, [open, initialPageIndex]);
 
   useEffect(() => {
     if (open) {

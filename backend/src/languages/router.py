@@ -78,9 +78,10 @@ async def delete_language(id: int, user = UserDep, session = SessionDep):
 @router.put("/reorder")
 async def reorder_languages(
     ordered_ids: list[int], 
+    user = UserDep,
     session = SessionDep
 ):
-    return reorder_languages_db(session, ordered_ids)
+    return reorder_languages_db(user, session, ordered_ids)
 
 @router.put("/{id}")
 async def update_language(
@@ -110,6 +111,7 @@ async def update_language(
 @router.get("/search")
 def search_languages(
     name: str,
+    user = UserDep,
     session = SessionDep
 ):
     languages = search_languages_db(session, name)

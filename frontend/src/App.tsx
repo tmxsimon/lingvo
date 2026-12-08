@@ -18,6 +18,9 @@ import NotFoundPage from "./pages/NotFoundPage";
 import SearchFriendsPage from "./features/users/pages/SearchFriendsPage";
 import OwnFriendsPage from "./features/users/pages/OwnFriendsPage";
 import SearchLanguagesPage from "./features/languages/pages/SearchLanguagesPage";
+import CoursesPage from "./features/courses/pages/CoursesPage";
+import CourseEditorPage from "./features/courses/pages/CourseEditorPage";
+import CoursePlayPage from "./features/courses/pages/CoursePlayPage";
 
 const App = () => {
   return (
@@ -38,6 +41,11 @@ const App = () => {
             <Route path="/languages" element={<ProtectedRoute />}>
               <Route index element={<LanguagesPage />} />
               <Route path="search" element={<SearchLanguagesPage />} />
+            </Route>
+            <Route path="/courses" element={<ProtectedRoute />}>
+              <Route index element={<CoursesPage />} />
+              <Route path=":courseId" element={<CoursePlayPage />} />
+              <Route path=":courseId/edit" element={<CourseEditorPage />} />
             </Route>
           </Route>
           <Route path="/dictionary" element={<ProtectedRoute />}>

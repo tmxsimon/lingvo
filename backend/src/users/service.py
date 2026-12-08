@@ -205,6 +205,18 @@ def get_user_friends_db(
 
     return {"friends": user_friends, "pending_friends_from_user": pending_friends_from_user, "pending_friends_for_user": pending_friends_for_user}
 
+def _are_friends(session: Session, user_id: int, friend_id: int):
+    friendship = session.exec(
+        select(UserFriend).where(
+            ((UserFriend.uid1 == min(user_id, friend_id)) & (UserFriend.uid2 == max(user_id, friend_id)))
+        )
+    ).first()
+
+    if friendship is None or not friendship.is_approved:
+        return False
+    
+    return True
+
 def add_user_friend_db(
     session: Session,
     user_id: int,

@@ -1,21 +1,16 @@
 from fastapi import UploadFile, Body, Query
 from sqlmodel import Session, select, func
 from src.utils.images import add_image, remove_image, replace_image
-from src.users.models import User
+from src.users.models import User, UserFriend
 from .models import Language, LanguageUserPermissions
-from .utils import LanguageRoleType, create_user_role, create_viewer_permissions, language_to_dict, create_owner_permissions, create_collaborator_permissions, create_default_user_permissions
+from .utils import LanguageRoleType, create_user_role, create_viewer_permissions, language_to_dict, create_owner_permissions, create_collaborator_permissions, create_default_user_permissions, get_approved_language_permissions
 
 UPLOADS_URL = "assets/user_uploads/language_images"
 DEFAULT_IMAGE_URL = "assets/default_images/default_language.png"
 
 
 def get_language_db(user: User, session: Session, language_id: int):
-    user_permissions = session.exec(
-        select(LanguageUserPermissions).where(
-            LanguageUserPermissions.language_id == language_id,
-            LanguageUserPermissions.user_id == user.id
-        )
-    ).first()
+    user_permissions = get_approved_language_permissions(session, user.id, language_id)
 
     if user_permissions is None:
         return None
@@ -88,7 +83,7 @@ def create_language_db(
     if image:
         filepath = add_image(image, UPLOADS_URL)
 
-    language = Language(name=name, image_url=filepath, position=position, user_id=user.id)
+    language = Language(name=name, image_url=filepath, position=position)
 
     if language is None:
         return None
@@ -109,8 +104,9 @@ def delete_language_db(
     session: Session,
     id: int
 ):
-    language = session.exec(select(Language).where(Language.id == id and Language.user_id == user.id)).first()
-    if language is None:
+    language = session.get(Language, id)
+    permissions = get_approved_language_permissions(session, user.id, id)
+    if language is None or permissions is None or not permissions.is_owner:
         return None
     
     remove_image(language.image_url, DEFAULT_IMAGE_URL)
@@ -127,8 +123,9 @@ def update_language_db(
     name: str | None = None,
     image: UploadFile | None = None
 ):
-    language = session.exec(select(Language).where(Language.id == id and Language.user_id == user.id)).first()
-    if language is None:
+    language = session.get(Language, id)
+    permissions = get_approved_language_permissions(session, user.id, id)
+    if language is None or permissions is None or not permissions.can_edit_language:
         return None
     
     filepath = language.image_url if language.image_url else DEFAULT_IMAGE_URL
@@ -149,11 +146,30 @@ def search_languages_db(
     session: Session,
     name: str
 ):
-    languages = session.exec(select(Language).where(Language.name.contains(name))).all()
+    languages = session.exec(
+        select(Language).where(
+            Language.name.contains(name), Language.is_public
+        )
+    ).all()
     return languages
 
-def reorder_languages_db(session: Session, ordered_ids: list[int]):
-    languages = session.exec(select(Language).where(Language.id.in_(ordered_ids))).all()
+def reorder_languages_db(user: User, session: Session, ordered_ids: list[int]):
+    if len(ordered_ids) != len(set(ordered_ids)):
+        return None
+
+    languages = session.exec(
+        select(Language)
+        .join(LanguageUserPermissions)
+        .where(
+            Language.id.in_(ordered_ids),
+            LanguageUserPermissions.user_id == user.id,
+            LanguageUserPermissions.is_owner,
+            LanguageUserPermissions.is_approved,
+        )
+    ).all()
+    if len(languages) != len(ordered_ids):
+        return None
+
     language_map = {language.id: language for language in languages}
 
     for index, language_id in enumerate(ordered_ids):
@@ -174,14 +190,38 @@ def get_available_users_for_language_db(user: User, session: Session, language_i
     if language is None:
         return []
 
+    grantor_permissions = get_approved_language_permissions(
+        session, user.id, language_id
+    )
+    if grantor_permissions is None or not grantor_permissions.can_share:
+        return None
+
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id)).all()
     user_ids_with_permissions = {permission.user_id for permission in permissions}
 
-    available_users = session.exec(select(User).where(User.id != user.id, User.id.notin_(user_ids_with_permissions))).all()
+    available_users = session.exec(
+        select(User)
+        .join(
+            UserFriend,
+            (UserFriend.uid1 == User.id) | (UserFriend.uid2 == User.id),
+        )
+        .where(
+            ((UserFriend.uid1 == user.id) | (UserFriend.uid2 == user.id))
+            & (User.id != user.id)
+            & UserFriend.is_approved
+            & User.id.notin_(user_ids_with_permissions)
+        )
+    ).all()
 
     return available_users
 
 def get_language_users_db(user: User, session: Session, language_id: int):
+    grantor_permissions = get_approved_language_permissions(
+        session, user.id, language_id
+    )
+    if grantor_permissions is None or not grantor_permissions.can_share:
+        return None
+
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id != user.id)).all()
     users_with_permissions = []
 
@@ -189,7 +229,13 @@ def get_language_users_db(user: User, session: Session, language_id: int):
         if permission.user is None:
             continue
 
-        user_dict = permission.user.dict()
+        user_dict = {
+            "id": permission.user.id,
+            "username": permission.user.username,
+            "image_url": permission.user.image_url,
+            "is_public": permission.user.is_public,
+            "created_at": permission.user.created_at,
+        }
         user_dict["permissions"] = permission.dict()
         users_with_permissions.append(user_dict)
 
@@ -204,8 +250,29 @@ def add_user_to_language_db(session: Session, language_id: int, grantor: User, u
     if user_to_add is None:
         return None
 
-    grantor_permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == grantor.id)).first()
-    if grantor_permissions is None or not grantor_permissions.can_share:
+    grantor_permissions = get_approved_language_permissions(
+        session, grantor.id, language_id
+    )
+    if grantor_permissions is None or not grantor_permissions.can_share or user_id == grantor.id:
+        return None
+
+    friendship = session.exec(
+        select(UserFriend).where(
+            UserFriend.uid1 == min(grantor.id, user_id),
+            UserFriend.uid2 == max(grantor.id, user_id),
+            UserFriend.is_approved,
+        )
+    ).first()
+    if friendship is None:
+        return None
+
+    existing_permissions = session.exec(
+        select(LanguageUserPermissions).where(
+            LanguageUserPermissions.language_id == language_id,
+            LanguageUserPermissions.user_id == user_id,
+        )
+    ).first()
+    if existing_permissions is not None:
         return None
 
     permissions = create_user_role(role, language_id, grantor.id, user_id, is_approved=False)
@@ -225,12 +292,14 @@ def remove_user_from_language_db(session: Session, grantor: User, language_id: i
     if user_to_remove is None:
         return None
 
-    grantor_permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == grantor.id)).first()
-    if grantor_permissions is None or not grantor_permissions.can_share:
+    grantor_permissions = get_approved_language_permissions(
+        session, grantor.id, language_id
+    )
+    if grantor_permissions is None or not grantor_permissions.can_edit_permissions:
         return None
 
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == user_id)).first()
-    if permissions is None:
+    if permissions is None or permissions.is_owner or user_id == grantor.id:
         return None
 
     session.delete(permissions)
@@ -247,12 +316,14 @@ def change_user_role_db(session: Session, language_id: int, grantor: User, user_
     if user_to_change is None:
         return None
 
-    grantor_permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == grantor.id)).first()
-    if grantor_permissions is None or not grantor_permissions.can_share:
+    grantor_permissions = get_approved_language_permissions(
+        session, grantor.id, language_id
+    )
+    if grantor_permissions is None or not grantor_permissions.can_edit_permissions:
         return None
 
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == user_id)).first()
-    if permissions is None:
+    if permissions is None or permissions.is_owner or user_id == grantor.id:
         return None
 
 
@@ -286,7 +357,7 @@ def approve_language_request_db(user: User, session: Session, permissions_id: in
     if permissions is None:
         return None
 
-    if permissions.user_id != user.id:
+    if permissions.user_id != user.id or permissions.is_approved:
         return None
 
     permissions.is_approved = True
@@ -302,7 +373,7 @@ def reject_language_request_db(user: User, session: Session, permissions_id: int
     if permissions is None:
         return None
 
-    if permissions.user_id != user.id:
+    if permissions.user_id != user.id or permissions.is_approved:
         return None
 
     session.delete(permissions)
@@ -312,7 +383,7 @@ def reject_language_request_db(user: User, session: Session, permissions_id: int
 
 def leave_language_db(user: User, session: Session, language_id: int):
     permissions = session.exec(select(LanguageUserPermissions).where(LanguageUserPermissions.language_id == language_id, LanguageUserPermissions.user_id == user.id)).first()
-    if permissions is None:
+    if permissions is None or permissions.is_owner:
         return None
 
     session.delete(permissions)

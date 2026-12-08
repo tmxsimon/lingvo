@@ -50,6 +50,7 @@ const ModalShareLanguage = ({
   );
 
   const canShare = language?.user_permissions?.can_share;
+  const canEditPermissions = language?.user_permissions?.can_edit_permissions;
 
   const handleShareLanguage = () => {
     if (!canShare || !currentUserOption.value) return;
@@ -59,18 +60,17 @@ const ModalShareLanguage = ({
       role,
     });
     closeModal();
-  }
+  };
 
   const handleChangeUserRole = () => {
-    if (!canShare || !currentUserOption.value) return;
+    if (!canEditPermissions || !currentUserOption.value) return;
     changeUserRole.mutate({
       languageId: language.id,
       userId,
       role,
     });
     closeModal();
-  }
-
+  };
 
   const pages = [
     <ModalPage
@@ -116,7 +116,7 @@ const ModalShareLanguage = ({
           text={t("share")}
           size="large"
           autoWidth
-          disabled={!canShare || !currentUserOption.value}
+          disabled={!canEditPermissions || !currentUserOption.value}
           onClick={handleShareLanguage}
         />,
       ]}
@@ -167,7 +167,7 @@ const ModalShareLanguage = ({
           theme="danger"
           autoWidth
           confirm
-          disabled={!canShare || !currentUserOption.value}
+          disabled={!canEditPermissions || !currentUserOption.value}
           onClick={() => {
             removeUserFromLanguage.mutate({
               languageId: language.id,

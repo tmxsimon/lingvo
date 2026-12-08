@@ -1,11 +1,26 @@
 from enum import Enum
 from sqlmodel import Session, func, select
 from src.users.models import User
+from src.languages.utils import get_approved_language_permissions
 from .models import DictionaryEntry, EntriesGroup
 
 # entries
 
-def get_entries_db(session: Session, language: int, limit: int = 50, offset: int = 0):
+def _get_group_permissions(session: Session, user: User, group_id: int):
+    group = session.get(EntriesGroup, group_id)
+    if group is None or group.language_id is None:
+        return None, None
+
+    permissions = get_approved_language_permissions(
+        session, user.id, group.language_id
+    )
+    return group, permissions
+
+
+def get_entries_db(session: Session, user: User, language: int, limit: int = 50, offset: int = 0):
+    if get_approved_language_permissions(session, user.id, language) is None:
+        return None
+
     return session.exec(
         select(DictionaryEntry)
         .join(EntriesGroup)
@@ -15,10 +30,18 @@ def get_entries_db(session: Session, language: int, limit: int = 50, offset: int
         .offset(offset)
     ).all()
 
-def get_entries_by_group_db(session: Session, language: int, group_id: int | None = None, limit: int = 50, offset: int = 0):
+def get_entries_by_group_db(session: Session, user: User, language: int, group_id: int | None = None, limit: int = 50, offset: int = 0):
     if group_id is None:
-        entries = get_entries_db(session, language=language, limit=limit, offset=offset)
+        entries = get_entries_db(session, user=user, language=language, limit=limit, offset=offset)
     else:
+        group, permissions = _get_group_permissions(session, user, group_id)
+        if (
+            group is None
+            or permissions is None
+            or group.language_id != language
+        ):
+            return None
+
         entries = session.exec(
             select(DictionaryEntry)
             .join(EntriesGroup)
@@ -40,8 +63,8 @@ def create_entry_db(
     note: str | None = None,
 ):
     
-    group = session.exec(select(EntriesGroup).where(EntriesGroup.id == group_id)).first()
-    if group is None:
+    group, permissions = _get_group_permissions(session, user, group_id)
+    if group is None or permissions is None or not permissions.can_write:
         return None
     
     max_position = session.exec(select(func.max(DictionaryEntry.position))).first()
@@ -66,9 +89,15 @@ def create_entry_db(
     return entry
 
 
-def delete_entry_db(session: Session,  id: int):
+def delete_entry_db(session: Session, user: User, id: int):
     entry = session.exec(select(DictionaryEntry).where(DictionaryEntry.id == id)).first()
     if entry is None:
+        return None
+    group, permissions = _get_group_permissions(session, user, entry.group_id)
+    if permissions is None or not (
+        permissions.can_delete
+        or (permissions.can_write and entry.user_id == user.id)
+    ):
         return None
 
     session.delete(entry)
@@ -77,6 +106,7 @@ def delete_entry_db(session: Session,  id: int):
     return entry
 
 def update_entry_db(
+    user: User,
     session: Session,
     id: int,
     content: str | None = None,
@@ -89,15 +119,34 @@ def update_entry_db(
     if entry is None:
         return None
 
-    if content:
+    original_group, permissions = _get_group_permissions(
+        session, user, entry.group_id
+    )
+    if permissions is None or not (
+        permissions.can_edit
+        or (permissions.can_write and entry.user_id == user.id)
+    ):
+        return None
+
+    if content is not None:
         entry.content = content
-    if translation:
+    if translation is not None:
         entry.translation = translation
-    if note:
+    if note is not None:
         entry.note = note
     if temperature is not None and 0 <= temperature <= 100:
         entry.temperature = temperature
-    if group_id:
+    if group_id is not None:
+        target_group, target_permissions = _get_group_permissions(
+            session, user, group_id
+        )
+        if (
+            target_group is None
+            or target_permissions is None
+            or target_group.language_id != original_group.language_id
+            or not target_permissions.can_write
+        ):
+            return None
         entry.group_id = group_id
 
     session.add(entry)
@@ -112,6 +161,7 @@ class TemperatureActionEnum(str, Enum):
     decrease = "decrease"
 
 def change_temperature_db(
+    user: User,
     session: Session,
     id: int,
     action: TemperatureActionEnum,
@@ -119,6 +169,13 @@ def change_temperature_db(
 ):
     entry = session.exec(select(DictionaryEntry).where(DictionaryEntry.id == id)).first()
     if entry is None:
+        return None
+
+    _, permissions = _get_group_permissions(session, user, entry.group_id)
+    if permissions is None or not (
+        permissions.can_edit
+        or (permissions.can_write and entry.user_id == user.id)
+    ):
         return None
     
     changeStep = step
@@ -138,9 +195,24 @@ def change_temperature_db(
 
     return entry
 
-def reorder_entries_db(session: Session, ordered_ids: list[int]):
+def reorder_entries_db(session: Session, user: User, ordered_ids: list[int]):
     entries = session.exec(select(DictionaryEntry).where(DictionaryEntry.id.in_(ordered_ids))).all()
     entry_map = {entry.id: entry for entry in entries}
+    if len(ordered_ids) != len(set(ordered_ids)) or len(entries) != len(ordered_ids):
+        return None
+
+    group_ids = {entry.group_id for entry in entries}
+    if len(group_ids) > 1:
+        return None
+
+    if entries:
+        _, permissions = _get_group_permissions(session, user, entries[0].group_id)
+        if permissions is None or any(
+            not permissions.can_edit
+            and not (permissions.can_write and entry.user_id == user.id)
+            for entry in entries
+        ):
+            return None
 
     for index, entry_id in enumerate(ordered_ids):
         if entry_id in entry_map:
@@ -153,14 +225,21 @@ def reorder_entries_db(session: Session, ordered_ids: list[int]):
 
 # groups
 
-def get_group_db(session: Session, id: int):
+def get_group_db(session: Session, user: User, id: int):
     group = session.exec(select(EntriesGroup).where(EntriesGroup.id == id)).first()
     if group is None:
         return None
 
+    _, permissions = _get_group_permissions(session, user, id)
+    if permissions is None:
+        return None
+
     return group
 
-def get_groups_db(session: Session, language: int, limit: int = 50, offset: int = 0):
+def get_groups_db(session: Session, user: User, language: int, limit: int = 50, offset: int = 0):
+    if get_approved_language_permissions(session, user.id, language) is None:
+        return None
+
     return session.exec(
         select(EntriesGroup)
         .where(EntriesGroup.language_id == language)
@@ -175,6 +254,10 @@ def create_group_db(
     name: str,
     language: int,
 ):
+    permissions = get_approved_language_permissions(session, user.id, language)
+    if permissions is None or not permissions.can_write:
+        return None
+
     max_position = session.exec(select(func.max(EntriesGroup.position))).first()
     position = (max_position or 0) + 1
     
@@ -190,11 +273,28 @@ def create_group_db(
     return group
 
 def delete_group_db(
+    user: User,
     session: Session,
     id: int,
 ):
     group = session.exec(select(EntriesGroup).where(EntriesGroup.id == id)).first()
     if group is None:
+        return None
+
+    permissions = get_approved_language_permissions(
+        session, user.id, group.language_id
+    )
+    if permissions is None or not (
+        permissions.can_delete
+        or (permissions.can_write and group.user_id == user.id)
+    ):
+        return None
+    if not permissions.can_delete and session.exec(
+        select(DictionaryEntry.id).where(
+            DictionaryEntry.group_id == id,
+            DictionaryEntry.user_id != user.id,
+        )
+    ).first() is not None:
         return None
 
     session.delete(group)
@@ -203,6 +303,7 @@ def delete_group_db(
     return group
 
 def update_group_db(
+    user: User,
     session: Session,
     id: int,
     language: int | None = None,
@@ -211,9 +312,17 @@ def update_group_db(
     group = session.exec(select(EntriesGroup).where(EntriesGroup.id == id)).first()
     if group is None:
         return None
-    if language:
-        group.language_id = language
-    if name:
+    permissions = get_approved_language_permissions(
+        session, user.id, group.language_id
+    )
+    if permissions is None or not (
+        permissions.can_edit
+        or (permissions.can_write and group.user_id == user.id)
+    ):
+        return None
+    if language is not None and language != group.language_id:
+        return None
+    if name is not None:
         group.name = name
 
     session.add(group)
@@ -222,9 +331,26 @@ def update_group_db(
 
     return group
 
-def reorder_groups_db(session: Session, ordered_ids: list[int]):
+def reorder_groups_db(session: Session, user: User, ordered_ids: list[int]):
     groups = session.exec(select(EntriesGroup).where(EntriesGroup.id.in_(ordered_ids))).all()
     group_map = {group.id: group for group in groups}
+    if len(ordered_ids) != len(set(ordered_ids)) or len(groups) != len(ordered_ids):
+        return None
+
+    language_ids = {group.language_id for group in groups}
+    if len(language_ids) > 1:
+        return None
+
+    if groups:
+        permissions = get_approved_language_permissions(
+            session, user.id, groups[0].language_id
+        )
+        if permissions is None or any(
+            not permissions.can_edit
+            and not (permissions.can_write and group.user_id == user.id)
+            for group in groups
+        ):
+            return None
 
     for index, group_id in enumerate(ordered_ids):
         if group_id in group_map:

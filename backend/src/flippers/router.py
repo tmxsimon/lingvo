@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 from src.dictionary.service import get_entries_by_group_db, get_entries_db
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, UserDep
 from .service import make_flippers_pages
 
 router = APIRouter(
@@ -10,13 +10,13 @@ router = APIRouter(
 
 
 @router.get("/")
-async def get_flippers(language: int, group_id: int | None = None, session = SessionDep):
+async def get_flippers(language: int, group_id: int | None = None, user = UserDep, session = SessionDep):
     group = None
     if group_id:
-        entries = get_entries_by_group_db(session, language=language, group_id=group_id, limit=None)
+        entries = get_entries_by_group_db(session, user=user, language=language, group_id=group_id, limit=None)
         group = entries[0].group if entries else None
     else:
-        entries = get_entries_db(session, language=language, limit=None)
+        entries = get_entries_db(session, user=user, language=language, limit=None)
 
     if entries is None:
         raise HTTPException(

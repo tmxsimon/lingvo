@@ -39,7 +39,9 @@ const Language = ({
     if (isRequest || isSearchResult || !onClick) return;
     onClick?.();
     toast.success(
-      t("{{languageName}} был выбран", { languageName: language.name }),
+      t("languages.languageChosen", {
+        languageName: language.name,
+      }),
     );
   };
 

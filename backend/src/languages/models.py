@@ -9,6 +9,7 @@ class Language(SQLModel, table=True):
     image_url: str | None = Field(default=None)
     entries_groups: list["EntriesGroup"] = Relationship(back_populates="language", cascade_delete=True)
     notes_groups: list["NotesGroup"] = Relationship(back_populates="language", cascade_delete=True)
+    courses: list["Course"] = Relationship(back_populates="language", cascade_delete=True)
     # default_user_permissions_id: int | None = Field(default=None, foreign_key="default_language_user_permissions.id")
     # default_user_permissions: "DefaultLanguageUserPermissions" | None = Relationship(back_populates="language", cascade_delete=True)
     user_permissions: list["LanguageUserPermissions"] = Relationship(back_populates="language", cascade_delete=True)
