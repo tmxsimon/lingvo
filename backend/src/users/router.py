@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, status, UploadFile
-from src.dependencies import SessionDep
+from src.dependencies import SessionDep, UserDep
 from .service import (
     create_access_token,
     authenticate_user,
@@ -43,7 +43,7 @@ async def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 @router.get("/{id}", response_model=UserRead)
-async def get_user(id: int, session = SessionDep):
+async def get_user(id: int, current_user: User = UserDep, session = SessionDep):
     user = get_user_db(session=session, id=id)
 
     if user is None:
@@ -55,7 +55,7 @@ async def get_user(id: int, session = SessionDep):
     return user
 
 @router.get("/", response_model=list[UserRead])
-async def get_users(session = SessionDep):
+async def get_users(current_user: User = UserDep, session = SessionDep):
     users = get_users_db(session)
 
     if users is None:
@@ -88,7 +88,10 @@ async def create_user(
     return user
 
 @router.delete("/{id}", response_model=UserRead)
-async def delete_user(id: int, session = SessionDep):
+async def delete_user(id: int, current_user: User = UserDep, session = SessionDep):
+    if id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot delete another user")
+
     user = delete_user_db(session, id)
 
     if user is None:
@@ -106,8 +109,12 @@ async def update_user(
     username: str = Form(...),
     password: str = Form(default=""),
     image: UploadFile | None = None,
+    current_user: User = UserDep,
     session = SessionDep
 ):
+    if id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot update another user")
+
     user = update_user_db(
         session=session,
         id=id,
@@ -127,12 +134,15 @@ async def update_user(
 # friends
 
 @router.get("/friends/search", response_model=list[UserRead])
-async def search_friend(username: str, session = SessionDep):
+async def search_friend(username: str, current_user: User = UserDep, session = SessionDep):
     friends = search_friend_db(session=session, username=username)
     return friends
 
 @router.get("/{user_id}/friends")
-async def get_user_friends(user_id: int, session = SessionDep):
+async def get_user_friends(user_id: int, current_user: User = UserDep, session = SessionDep):
+    if user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot view another user's friends")
+
     friends = get_user_friends_db(session=session, user_id=user_id)
 
     if friends is None:
@@ -144,7 +154,10 @@ async def get_user_friends(user_id: int, session = SessionDep):
     return friends
 
 @router.post("/{user_id}/friends/{friend_id}")
-async def add_user_friend(user_id: int, friend_id: int, session = SessionDep):
+async def add_user_friend(user_id: int, friend_id: int, current_user: User = UserDep, session = SessionDep):
+    if user_id != current_user.id or friend_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid friend request")
+
     friend = add_user_friend_db(session=session, user_id=user_id, friend_id=friend_id)
 
     if friend is None:
@@ -156,7 +169,10 @@ async def add_user_friend(user_id: int, friend_id: int, session = SessionDep):
     return friend
 
 @router.put("/{user_id}/friends/{friend_id}/approve")
-async def approve_user_friend(user_id: int, friend_id: int, session = SessionDep):
+async def approve_user_friend(user_id: int, friend_id: int, current_user: User = UserDep, session = SessionDep):
+    if user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot approve a request for another user")
+
     friend = approve_user_friend_db(session=session, user_id=user_id, friend_id=friend_id)
 
     if friend is None:
@@ -168,7 +184,10 @@ async def approve_user_friend(user_id: int, friend_id: int, session = SessionDep
     return friend
 
 @router.delete("/{user_id}/friends/{friend_id}")
-async def remove_user_friend(user_id: int, friend_id: int, session = SessionDep):
+async def remove_user_friend(user_id: int, friend_id: int, current_user: User = UserDep, session = SessionDep):
+    if user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot remove another user's friend")
+
     friend = remove_user_friend_db(session=session, user_id=user_id, friend_id=friend_id)
 
     if friend is None:

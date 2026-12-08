@@ -4,6 +4,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, func, select
 
 from src.languages.models import Language, LanguageUserPermissions
+from src.languages.utils import get_approved_language_permissions
 from src.users.models import User
 from .models import (
     Course,
@@ -188,7 +189,10 @@ def create_course_db(
     image_url: str | None = None,
     is_public: bool = False,
 ):
-    if session.get(Language, language_id) is None:
+    language_permissions = get_approved_language_permissions(
+        session, user.id, language_id
+    )
+    if language_permissions is None or not language_permissions.can_write:
         return None
 
     course = Course(
@@ -228,8 +232,12 @@ def update_course_db(user: User, session: Session, course_id: int, updates: dict
     for key, value in updates.items():
         if key not in allowed_fields:
             continue
-        if key == "language_id" and session.get(Language, value) is None:
-            return None
+        if key == "language_id":
+            language_permissions = get_approved_language_permissions(
+                session, user.id, value
+            )
+            if language_permissions is None or not language_permissions.can_write:
+                return None
         setattr(course, key, value)
 
     session.add(course)

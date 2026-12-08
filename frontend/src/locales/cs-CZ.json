@@ -183,8 +183,8 @@
       "addAlternative": "Přidat přijatelnou odpověď",
       "addExtraWord": "Přidat slovo",
       "removeExtraWord": "Odebrat slovo",
-      "editSentence": "Upravit cvičení s větou",
-      "newSentence": "Nové cvičení s větou",
+      "editSentence": "Upravit cvičení",
+      "newSentence": "Nové cvičení",
       "answers": "Odpovědi",
       "reversedAnswers": "Obrácené odpovědi",
       "extraWords": "Slova navíc",
@@ -197,7 +197,7 @@
       "partsCount": "Počet částí: {{count}}",
       "partName": "Název části",
       "emptyParts": "Začněte vytvořením první části kurzu",
-      "addSentence": "Přidat cvičení s větou"
+      "addSentence": "Přidat cvičení"
     },
 
     "home": {

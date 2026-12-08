@@ -151,8 +151,8 @@
       "addAlternative": "Add accepted answer",
       "addExtraWord": "Add word",
       "removeExtraWord": "Remove word",
-      "editSentence": "Edit sentence exercise",
-      "newSentence": "New sentence exercise",
+      "editSentence": "Edit exercise",
+      "newSentence": "New exercise",
       "answers": "Answers",
       "reversedAnswers": "Reversed answers",
       "extraWords": "Extra words",
@@ -165,7 +165,7 @@
       "partsCount": "{{count}} parts",
       "partName": "Part name",
       "emptyParts": "Add a part to start building this course",
-      "addSentence": "Add sentence exercise"
+      "addSentence": "Add exercise"
     },
 
     "languages": {

@@ -25,14 +25,14 @@ router = APIRouter(
 
 
 @router.get("/entries")
-async def get_entries_by_group(language: int, limit: int = 50, offset: int = 0, group_id: int | None = None, session = SessionDep):
-    entries = get_entries_by_group_db(session, group_id=group_id, language=language, limit=limit, offset=offset)
+async def get_entries_by_group(language: int, limit: int = 50, offset: int = 0, group_id: int | None = None, user = UserDep, session = SessionDep):
+    entries = get_entries_by_group_db(session, user=user, group_id=group_id, language=language, limit=limit, offset=offset)
     if entries is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No entries found"
         )
-    group = get_group_db(session=session, id=group_id)
+    group = get_group_db(session=session, user=user, id=group_id)
 
     return { "entries": entries, "group": group }
 
@@ -63,8 +63,8 @@ async def create_entry(
 
 
 @router.delete("/entries/{id}")
-async def delete_entry( id: int, session = SessionDep):
-    entry = delete_entry_db(session, id)
+async def delete_entry(id: int, user = UserDep, session = SessionDep):
+    entry = delete_entry_db(session, user, id)
     if entry is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -75,9 +75,10 @@ async def delete_entry( id: int, session = SessionDep):
 @router.put("/entries/reorder")
 async def reorder_entries(
     ordered_ids: list[int],
+    user = UserDep,
     session = SessionDep
 ):
-    return reorder_entries_db(session, ordered_ids)
+    return reorder_entries_db(session, user, ordered_ids)
 
 @router.put("/entries/{id}")
 async def update_entry(
@@ -87,9 +88,11 @@ async def update_entry(
     note: str | None = None,
     temperature: int | None = None,
     group_id: int | None = None,
+    user = UserDep,
     session = SessionDep
 ):
     entry = update_entry_db(
+        user=user,
         session = session,
         id=id,
         content=content,
@@ -106,8 +109,9 @@ async def update_entry(
     return entry
 
 @router.put("/entries/{id}/temperature")
-async def change_temperature(id: int, action: TemperatureActionEnum, step: int, session = SessionDep):
+async def change_temperature(id: int, action: TemperatureActionEnum, step: int, user = UserDep, session = SessionDep):
     entry = change_temperature_db(
+        user=user,
         session = session,
         id=id,
         action=action,
@@ -123,8 +127,8 @@ async def change_temperature(id: int, action: TemperatureActionEnum, step: int, 
 # groups
 
 @router.get("/groups")
-async def get_groups(language: int, limit: int = 50, offset: int = 0, session = SessionDep):
-    groups = get_groups_db(session, language=language, limit=limit, offset=offset)
+async def get_groups(language: int, limit: int = 50, offset: int = 0, user = UserDep, session = SessionDep):
+    groups = get_groups_db(session, user=user, language=language, limit=limit, offset=offset)
     if groups is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -133,8 +137,8 @@ async def get_groups(language: int, limit: int = 50, offset: int = 0, session = 
     return groups
 
 @router.get("/groups/{id}")
-async def get_group_and_entries(id: int | None = None, session = SessionDep):
-    group = get_group_db(session=session, id=id)
+async def get_group_and_entries(id: int | None = None, user = UserDep, session = SessionDep):
+    group = get_group_db(session=session, user=user, id=id)
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -162,8 +166,8 @@ async def create_group(language: int, name: str, user = UserDep, session = Sessi
     return group
 
 @router.delete("/groups/{id}")
-async def delete_group(id: int, session = SessionDep):
-    group = delete_group_db(session=session, id=id)
+async def delete_group(id: int, user = UserDep, session = SessionDep):
+    group = delete_group_db(user=user, session=session, id=id)
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -174,9 +178,10 @@ async def delete_group(id: int, session = SessionDep):
 @router.put("/groups/reorder")
 async def reorder_groupss(
     ordered_ids: list[int], 
+    user = UserDep,
     session = SessionDep
 ):
-    return reorder_groups_db(session, ordered_ids)
+    return reorder_groups_db(session, user, ordered_ids)
 
 
 @router.put("/groups/{id}")
@@ -184,9 +189,11 @@ async def update_group(
     id: int,
     language: int | None = None,
     name: str | None = None,
+    user = UserDep,
     session = SessionDep
 ):
     group = update_group_db(
+        user=user,
         session=session,
         id=id,
         language=language,

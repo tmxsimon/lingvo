@@ -1,5 +1,20 @@
 from enum import Enum
+from sqlmodel import Session, select
 from .models import Language, LanguageUserPermissions
+
+
+def get_approved_language_permissions(
+    session: Session,
+    user_id: int,
+    language_id: int,
+) -> LanguageUserPermissions | None:
+    return session.exec(
+        select(LanguageUserPermissions).where(
+            LanguageUserPermissions.language_id == language_id,
+            LanguageUserPermissions.user_id == user_id,
+            LanguageUserPermissions.is_approved,
+        )
+    ).first()
 
 def language_to_dict(language: Language) -> dict[str, Any]:
     entries_count = sum(len(group.entries or []) for group in language.entries_groups or [])
